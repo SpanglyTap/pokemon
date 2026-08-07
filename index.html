@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>Binder — Card Collection Tracker</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1B2340">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#1B2340;
+  --navy-deep:#10131F;
+  --cream:#F2E9D8;
+  --gold:#D4A62A;
+  --ember:#E4572E;
+  --grass:#4F9D69;
+  --water:#3B7DD8;
+  --ink:#10131F;
+  --paper:#FBF7ED;
+  --line: rgba(16,19,31,0.10);
+  --line-inv: rgba(242,233,216,0.14);
+  --radius: 16px;
+  --font-display:'Space Grotesk', system-ui, sans-serif;
+  --font-body:'Inter', system-ui, sans-serif;
+  --font-mono:'IBM Plex Mono', monospace;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  margin:0; font-family:var(--font-body); background:var(--navy); color:var(--cream);
+  overflow:hidden; overscroll-behavior:none;
+}
+@media (prefers-reduced-motion: reduce){ *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;} }
+
+#app{ position:fixed; inset:0; display:flex; flex-direction:column; background:var(--navy); }
+
+/* ---------- Top bar ---------- */
+.topbar{
+  padding: max(18px, env(safe-area-inset-top)) 20px 14px;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  background:linear-gradient(180deg, var(--navy) 0%, var(--navy) 100%);
+  border-bottom:1px solid var(--line-inv);
+  flex-shrink:0;
+}
+.topbar h1{
+  font-family:var(--font-display); font-size:20px; font-weight:700; margin:0; letter-spacing:0.2px;
+  display:flex; align-items:center; gap:9px;
+}
+.topbar .back{
+  width:34px; height:34px; border-radius:10px; border:1px solid var(--line-inv); background:transparent;
+  color:var(--cream); display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer;
+}
+.mark{
+  width:24px;height:24px;border-radius:6px;
+  background:conic-gradient(from 210deg, var(--gold), var(--ember) 35%, var(--gold) 70%, var(--water) 100%);
+  flex-shrink:0;
+}
+.stat-pill{
+  font-family:var(--font-mono); font-size:12px; color:var(--navy); background:var(--gold);
+  padding:4px 9px; border-radius:100px; font-weight:600;
+}
+
+/* ---------- Scroll area ---------- */
+.screen{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:110px; }
+.screen.hidden{ display:none; }
+
+/* ---------- Sets home ---------- */
+.section-label{
+  font-family:var(--font-mono); font-size:11px; letter-spacing:0.14em; text-transform:uppercase;
+  color:rgba(242,233,216,0.55); margin:22px 20px 10px;
+}
+.set-shelf{ padding:0 16px; display:flex; flex-direction:column; gap:12px; }
+.set-spine{
+  position:relative; border-radius:var(--radius); padding:18px 18px 16px;
+  background:linear-gradient(120deg, #232B4E 0%, #1B2340 60%);
+  border:1px solid var(--line-inv); overflow:hidden; cursor:pointer;
+}
+.set-spine::after{
+  content:''; position:absolute; top:0; right:-40px; width:120px; height:200%;
+  background:linear-gradient(100deg, transparent 30%, rgba(212,166,42,0.14) 45%, transparent 60%);
+  transform:rotate(12deg);
+}
+.set-spine .row{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.set-spine h3{ font-family:var(--font-display); font-size:18px; margin:0 0 4px; font-weight:700; }
+.set-spine .series{ font-family:var(--font-mono); font-size:11px; color:var(--gold); letter-spacing:0.05em; }
+.set-spine .count{ font-family:var(--font-mono); font-size:12px; color:rgba(242,233,216,0.6); text-align:right; white-space:nowrap; }
+.progress-track{ margin-top:12px; height:6px; border-radius:100px; background:rgba(242,233,216,0.12); overflow:hidden; }
+.progress-fill{ height:100%; background:linear-gradient(90deg, var(--grass), #6fc78a); border-radius:100px; transition:width .4s ease; }
+
+.add-set-btn{
+  margin:16px 16px 6px; padding:14px; border-radius:var(--radius); border:1.5px dashed var(--line-inv);
+  background:transparent; color:rgba(242,233,216,0.7); font-family:var(--font-body); font-weight:600; font-size:14px;
+  display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer;
+}
+
+/* ---------- Set detail ---------- */
+.set-detail-header{ padding:16px 20px 12px; }
+.set-detail-header .series{ font-family:var(--font-mono); font-size:11px; color:var(--gold); letter-spacing:0.06em; }
+.set-detail-header h2{ font-family:var(--font-display); font-size:24px; margin:2px 0 10px; }
+.filter-row{ display:flex; gap:8px; padding:0 20px 14px; overflow-x:auto; }
+.chip{
+  font-family:var(--font-body); font-size:13px; font-weight:600; padding:8px 14px; border-radius:100px;
+  background:rgba(242,233,216,0.08); border:1px solid var(--line-inv); color:rgba(242,233,216,0.75);
+  white-space:nowrap; cursor:pointer; flex-shrink:0;
+}
+.chip.active{ background:var(--gold); color:var(--navy-deep); border-color:var(--gold); }
+.search-row{ padding:0 20px 14px; }
+.search-input{
+  width:100%; padding:11px 14px; border-radius:12px; border:1px solid var(--line-inv);
+  background:rgba(242,233,216,0.06); color:var(--cream); font-family:var(--font-body); font-size:14px;
+}
+.search-input::placeholder{ color:rgba(242,233,216,0.4); }
+
+.card-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding:0 16px; }
+.pocket{
+  position:relative; aspect-ratio:5/7; border-radius:10px; padding:8px;
+  background:var(--paper); color:var(--ink); border:1px solid rgba(16,19,31,0.08);
+  display:flex; flex-direction:column; justify-content:space-between; cursor:pointer;
+  transition:transform .12s ease;
+}
+.pocket:active{ transform:scale(0.96); }
+.pocket.holo::before{
+  content:''; position:absolute; inset:0; border-radius:10px; pointer-events:none;
+  background:linear-gradient(115deg, transparent 35%, rgba(212,166,42,0.55) 48%, rgba(59,125,216,0.4) 54%, transparent 65%);
+  background-size:220% 220%; animation:shimmer 3.2s ease-in-out infinite;
+}
+@keyframes shimmer{ 0%{background-position:0% 0%;} 50%{background-position:100% 100%;} 100%{background-position:0% 0%;} }
+.pocket .num{ font-family:var(--font-mono); font-size:9px; color:rgba(16,19,31,0.5); font-weight:600; }
+.pocket .rarity-bar{ position:absolute; top:0; left:8px; right:8px; height:3px; border-radius:0 0 3px 3px; }
+.pocket .name{ font-family:var(--font-body); font-size:11px; font-weight:700; line-height:1.15; }
+.pocket .check{
+  position:absolute; bottom:7px; right:7px; width:20px; height:20px; border-radius:6px;
+  border:1.5px solid rgba(16,19,31,0.25); background:rgba(255,255,255,0.6);
+  display:flex; align-items:center; justify-content:center; font-size:12px; color:transparent;
+}
+.pocket.collected{ background:linear-gradient(160deg,#fff,#F2FBF5); border-color:rgba(79,157,105,0.35); }
+.pocket.collected .check{ background:var(--grass); border-color:var(--grass); color:#fff; }
+.pocket .fav-dot{ position:absolute; top:7px; right:7px; font-size:12px; color:var(--ember); opacity:0; }
+.pocket.faved .fav-dot{ opacity:1; }
+.empty-note{ padding:40px 24px; text-align:center; color:rgba(242,233,216,0.55); font-size:14px; line-height:1.5; }
+
+/* ---------- Favorites list ---------- */
+.fav-list{ padding:6px 16px; display:flex; flex-direction:column; gap:10px; }
+.fav-row{
+  display:flex; align-items:center; gap:12px; padding:12px; border-radius:14px;
+  background:rgba(242,233,216,0.06); border:1px solid var(--line-inv); cursor:pointer;
+}
+.fav-row .chip-rarity{ width:38px; height:52px; border-radius:6px; flex-shrink:0; }
+.fav-row .info{ flex:1; min-width:0; }
+.fav-row .info .n{ font-weight:700; font-size:14px; }
+.fav-row .info .s{ font-family:var(--font-mono); font-size:11px; color:rgba(242,233,216,0.55); margin-top:2px; }
+.fav-row .val{ font-family:var(--font-mono); font-size:13px; color:var(--gold); font-weight:600; }
+
+/* ---------- Scan screen ---------- */
+.scan-wrap{ padding:24px 20px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px; }
+.scan-ring{
+  width:150px; height:150px; border-radius:26px; border:2px dashed rgba(212,166,42,0.5);
+  display:flex; align-items:center; justify-content:center; font-size:44px; margin-top:10px;
+  background:radial-gradient(circle at 30% 20%, rgba(212,166,42,0.12), transparent 60%);
+}
+.scan-title{ font-family:var(--font-display); font-size:20px; font-weight:700; margin:0; }
+.scan-sub{ font-size:14px; color:rgba(242,233,216,0.6); max-width:280px; line-height:1.5; margin:0; }
+.btn-primary{
+  font-family:var(--font-body); font-weight:700; font-size:15px; padding:14px 26px; border-radius:100px;
+  background:linear-gradient(120deg, var(--ember), #f07a4c); color:#fff; border:none; cursor:pointer;
+  box-shadow:0 8px 20px rgba(228,87,46,0.3);
+}
+.btn-secondary{
+  font-family:var(--font-body); font-weight:600; font-size:14px; padding:11px 20px; border-radius:100px;
+  background:transparent; color:var(--cream); border:1px solid var(--line-inv); cursor:pointer;
+}
+#cameraInput{ display:none; }
+.captured-wrap{ width:100%; max-width:260px; }
+.captured-wrap img{ width:100%; border-radius:14px; border:1px solid var(--line-inv); }
+.match-box{ width:100%; text-align:left; margin-top:6px; }
+.match-box label{ font-family:var(--font-mono); font-size:11px; color:rgba(242,233,216,0.55); text-transform:uppercase; letter-spacing:0.06em; }
+.match-list{ max-height:180px; overflow-y:auto; border-radius:12px; border:1px solid var(--line-inv); margin-top:6px; }
+.match-item{ padding:10px 12px; font-size:14px; border-bottom:1px solid var(--line-inv); cursor:pointer; }
+.match-item:last-child{ border-bottom:none; }
+.match-item:active{ background:rgba(242,233,216,0.08); }
+.match-item small{ display:block; font-family:var(--font-mono); font-size:11px; color:rgba(242,233,216,0.5); margin-top:2px; }
+
+/* ---------- More screen ---------- */
+.more-list{ padding:0 16px; display:flex; flex-direction:column; gap:10px; }
+.more-item{
+  padding:14px 16px; border-radius:14px; background:rgba(242,233,216,0.06); border:1px solid var(--line-inv);
+  display:flex; align-items:center; justify-content:space-between; cursor:pointer;
+}
+.more-item .t{ font-weight:600; font-size:14px; }
+.more-item .d{ font-size:12px; color:rgba(242,233,216,0.5); margin-top:2px; }
+.stats-row{ display:flex; gap:10px; padding:16px; }
+.stat-card{ flex:1; background:rgba(242,233,216,0.06); border:1px solid var(--line-inv); border-radius:14px; padding:14px; text-align:center; }
+.stat-card .v{ font-family:var(--font-display); font-size:22px; font-weight:700; color:var(--gold); }
+.stat-card .l{ font-family:var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:rgba(242,233,216,0.5); margin-top:2px; }
+
+/* ---------- Bottom nav ---------- */
+.tabbar{
+  position:fixed; left:0; right:0; bottom:0; display:flex;
+  padding: 8px 10px max(10px, env(safe-area-inset-bottom));
+  background:rgba(16,19,31,0.92); backdrop-filter:blur(14px); border-top:1px solid var(--line-inv);
+  z-index:50;
+}
+.tab{
+  flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 0;
+  background:none; border:none; color:rgba(242,233,216,0.45); font-family:var(--font-body); font-size:10.5px; font-weight:600;
+  cursor:pointer;
+}
+.tab .ic{ font-size:19px; }
+.tab.active{ color:var(--gold); }
+
+/* ---------- Sheet / modal ---------- */
+.overlay{ position:fixed; inset:0; background:rgba(10,12,20,0.55); z-index:100; opacity:0; pointer-events:none; transition:opacity .2s ease; }
+.overlay.show{ opacity:1; pointer-events:auto; }
+.sheet{
+  position:fixed; left:0; right:0; bottom:0; background:var(--paper); color:var(--ink);
+  border-radius:22px 22px 0 0; padding:10px 20px max(22px, env(safe-area-inset-bottom));
+  transform:translateY(100%); transition:transform .28s cubic-bezier(.32,.72,.35,1); z-index:101;
+  max-height:86vh; overflow-y:auto;
+}
+.sheet.show{ transform:translateY(0); }
+.sheet-handle{ width:36px; height:4px; background:rgba(16,19,31,0.15); border-radius:100px; margin:8px auto 14px; }
+.sheet h2{ font-family:var(--font-display); font-size:21px; margin:0 0 2px; }
+.sheet .meta{ font-family:var(--font-mono); font-size:12px; color:rgba(16,19,31,0.5); margin-bottom:16px; }
+.sheet-card-visual{
+  height:150px; border-radius:14px; margin-bottom:16px; position:relative; overflow:hidden;
+  display:flex; align-items:flex-end; padding:12px; color:#fff; font-family:var(--font-display); font-weight:700; font-size:15px;
+}
+.action-row{ display:flex; gap:10px; margin-bottom:16px; }
+.toggle-btn{
+  flex:1; padding:13px; border-radius:12px; border:1.5px solid rgba(16,19,31,0.15); background:#fff;
+  font-family:var(--font-body); font-weight:700; font-size:13px; color:var(--ink); cursor:pointer;
+  display:flex; align-items:center; justify-content:center; gap:6px;
+}
+.toggle-btn.on.collected{ background:var(--grass); border-color:var(--grass); color:#fff; }
+.toggle-btn.on.fav{ background:var(--ember); border-color:var(--ember); color:#fff; }
+.field{ margin-bottom:14px; }
+.field label{ display:block; font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:rgba(16,19,31,0.5); margin-bottom:6px; }
+.field input, .field textarea, .field select{
+  width:100%; padding:12px 13px; border-radius:11px; border:1.5px solid rgba(16,19,31,0.13); font-family:var(--font-body);
+  font-size:14px; background:#fff; color:var(--ink);
+}
+.field textarea{ resize:vertical; min-height:60px; }
+.toast{
+  position:fixed; left:50%; bottom:100px; transform:translateX(-50%) translateY(20px); opacity:0;
+  background:var(--ink); color:var(--cream); padding:10px 18px; border-radius:100px; font-size:13px; font-weight:600;
+  z-index:200; transition:all .25s ease; pointer-events:none; font-family:var(--font-body);
+}
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+.form-sheet .field-row{ display:flex; gap:10px; }
+.form-sheet .field-row .field{ flex:1; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:9px;">
+      <div class="mark"></div>
+      <h1 id="topTitle">Binder</h1>
+    </div>
+    <span class="stat-pill" id="topStat">0 cards</span>
+  </div>
+
+  <!-- SETS HOME -->
+  <div class="screen" id="screen-sets">
+    <div class="section-label">Your Sets</div>
+    <div class="set-shelf" id="setShelf"></div>
+    <button class="add-set-btn" id="addSetBtn">+ Add a set</button>
+  </div>
+
+  <!-- SET DETAIL -->
+  <div class="screen hidden" id="screen-detail">
+    <div class="set-detail-header">
+      <div class="series" id="detailSeries">SERIES</div>
+      <h2 id="detailTitle">Set name</h2>
+    </div>
+    <div class="filter-row">
+      <div class="chip active" data-filter="all">All</div>
+      <div class="chip" data-filter="collected">Collected</div>
+      <div class="chip" data-filter="missing">Missing</div>
+      <div class="chip" data-filter="fav">Favorites</div>
+    </div>
+    <div class="search-row"><input class="search-input" id="detailSearch" placeholder="Search this set…"></div>
+    <div class="card-grid" id="detailGrid"></div>
+    <div class="empty-note" id="detailEmpty" style="display:none;">No cards match this filter yet.</div>
+  </div>
+
+  <!-- FAVORITES -->
+  <div class="screen hidden" id="screen-favorites">
+    <div class="section-label">Favorited Cards</div>
+    <div class="fav-list" id="favList"></div>
+    <div class="empty-note" id="favEmpty" style="display:none;">Tap the star on any card you've collected to pin it here.</div>
+  </div>
+
+  <!-- SCAN -->
+  <div class="screen hidden" id="screen-scan">
+    <div class="scan-wrap" id="scanWrap">
+      <div class="scan-ring">📷</div>
+      <p class="scan-title">Scan a card</p>
+      <p class="scan-sub">Take a photo, then match it to a card in your binder to log it as collected and set its value.</p>
+      <button class="btn-primary" id="openCameraBtn">Take Photo</button>
+      <input type="file" id="cameraInput" accept="image/*" capture="environment">
+      <p class="scan-sub" style="opacity:0.6;font-size:12px;">Values are entered by you for now — hook up a pricing API later for live market prices.</p>
+    </div>
+  </div>
+
+  <!-- MORE -->
+  <div class="screen hidden" id="screen-more">
+    <div class="stats-row">
+      <div class="stat-card"><div class="v" id="statCollected">0</div><div class="l">Collected</div></div>
+      <div class="stat-card"><div class="v" id="statValue">$0</div><div class="l">Est. value</div></div>
+      <div class="stat-card"><div class="v" id="statSets">0</div><div class="l">Sets</div></div>
+    </div>
+    <div class="section-label">Manage</div>
+    <div class="more-list">
+      <div class="more-item" id="menuAddSet"><div><div class="t">Add a custom set</div><div class="d">Build out a checklist for any set</div></div><span>›</span></div>
+      <div class="more-item" id="menuExport"><div><div class="t">Export backup</div><div class="d">Save your collection as a file</div></div><span>›</span></div>
+      <div class="more-item" id="menuImport"><div><div class="t">Import backup</div><div class="d">Restore from a saved file</div></div><span>›</span></div>
+      <input type="file" id="importInput" accept="application/json" style="display:none;">
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <button class="tab active" data-tab="sets"><span class="ic">🗂️</span>Sets</button>
+    <button class="tab" data-tab="favorites"><span class="ic">⭐</span>Favorites</button>
+    <button class="tab" data-tab="scan"><span class="ic">📷</span>Scan</button>
+    <button class="tab" data-tab="more"><span class="ic">⚙️</span>More</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+
+<!-- Card detail sheet -->
+<div class="sheet" id="cardSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-card-visual" id="sheetVisual"></div>
+  <h2 id="sheetName">Card name</h2>
+  <div class="meta" id="sheetMeta">Set · #000 · Rarity</div>
+  <div class="action-row">
+    <button class="toggle-btn collected" id="btnCollected">✓ Collected</button>
+    <button class="toggle-btn fav" id="btnFav">★ Favorite</button>
+  </div>
+  <div class="field"><label>Estimated value ($)</label><input type="number" id="fieldValue" placeholder="0.00" inputmode="decimal"></div>
+  <div class="field"><label>Notes</label><textarea id="fieldNotes" placeholder="Condition, grading, where you got it…"></textarea></div>
+</div>
+
+<!-- Add set sheet -->
+<div class="sheet form-sheet" id="addSetSheet">
+  <div class="sheet-handle"></div>
+  <h2>Add a set</h2>
+  <div class="meta">Create a checklist you can fill in card by card</div>
+  <div class="field"><label>Set name</label><input id="newSetName" placeholder="e.g. Jungle"></div>
+  <div class="field"><label>Series</label><input id="newSetSeries" placeholder="e.g. Base Series"></div>
+  <div class="field"><label>Number of cards</label><input id="newSetCount" type="number" placeholder="e.g. 64" inputmode="numeric"></div>
+  <button class="btn-primary" style="width:100%;" id="createSetBtn">Create set</button>
+</div>
+
+<!-- Scan match sheet -->
+<div class="sheet form-sheet" id="scanSheet">
+  <div class="sheet-handle"></div>
+  <h2>Log this card</h2>
+  <div class="meta">Match your photo to a card, or add a new one</div>
+  <div class="captured-wrap" id="capturedWrap" style="margin-bottom:14px;"></div>
+  <div class="field"><label>Search your binder</label><input id="scanSearch" placeholder="Type a card name…"></div>
+  <div class="match-list" id="scanMatches"></div>
+  <div style="text-align:center;margin:14px 0 6px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:rgba(16,19,31,0.4);">— or —</div>
+  <button class="btn-secondary" style="width:100%;" id="addNewCardBtn">Add as a new card</button>
+</div>
+
+<!-- Add new card (from scan) sheet -->
+<div class="sheet form-sheet" id="newCardSheet">
+  <div class="sheet-handle"></div>
+  <h2>New card</h2>
+  <div class="meta">Add it to a set in your binder</div>
+  <div class="field"><label>Set</label><select id="ncSet"></select></div>
+  <div class="field-row">
+    <div class="field"><label>Card #</label><input id="ncNumber" placeholder="e.g. 4"></div>
+    <div class="field"><label>Rarity</label>
+      <select id="ncRarity">
+        <option>Common</option><option>Uncommon</option><option>Rare</option><option>Holo Rare</option><option>Ultra Rare</option><option>Trainer</option><option>Energy</option>
+      </select>
+    </div>
+  </div>
+  <div class="field"><label>Name</label><input id="ncName" placeholder="e.g. Charizard"></div>
+  <div class="field"><label>Estimated value ($)</label><input id="ncValue" type="number" inputmode="decimal" placeholder="0.00"></div>
+  <button class="btn-primary" style="width:100%;" id="saveNewCardBtn">Save & mark collected</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- Rarity color map ---------------- */
+  const RARITY_COLOR = {
+    "Common":"#8B95A6","Uncommon":"#4F9D69","Rare":"#3B7DD8",
+    "Holo Rare":"#D4A62A","Ultra Rare":"#B03BD8","Trainer":"#E4572E","Energy":"#C97A2B"
+  };
+  function isHolo(r){ return r === "Holo Rare" || r === "Ultra Rare"; }
+
+  /* ---------------- Built-in dataset ---------------- */
+  const BASE_SET_CARDS = [
+    [1,"Alakazam","Holo Rare"],[2,"Blastoise","Holo Rare"],[3,"Chansey","Holo Rare"],[4,"Charizard","Holo Rare"],
+    [5,"Clefairy","Holo Rare"],[6,"Gyarados","Holo Rare"],[7,"Hitmonchan","Holo Rare"],[8,"Machamp","Holo Rare"],
+    [9,"Magneton","Holo Rare"],[10,"Mewtwo","Holo Rare"],[11,"Nidoking","Holo Rare"],[12,"Ninetales","Holo Rare"],
+    [13,"Poliwrath","Holo Rare"],[14,"Raichu","Holo Rare"],[15,"Venusaur","Holo Rare"],[16,"Zapdos","Holo Rare"],
+    [17,"Beedrill","Rare"],[18,"Dragonair","Rare"],[19,"Dugtrio","Rare"],[20,"Electabuzz","Rare"],
+    [21,"Electrode","Rare"],[22,"Pidgeotto","Rare"],[23,"Arcanine","Rare"],[24,"Charmeleon","Uncommon"],
+    [25,"Dewgong","Uncommon"],[26,"Dratini","Uncommon"],[27,"Farfetch'd","Uncommon"],[28,"Growlithe","Uncommon"],
+    [29,"Haunter","Uncommon"],[30,"Ivysaur","Uncommon"],[31,"Jynx","Uncommon"],[32,"Kadabra","Uncommon"],
+    [33,"Kakuna","Uncommon"],[34,"Machoke","Uncommon"],[35,"Magikarp","Uncommon"],[36,"Magmar","Uncommon"],
+    [37,"Nidorino","Uncommon"],[38,"Poliwhirl","Uncommon"],[39,"Porygon","Uncommon"],[40,"Raticate","Uncommon"],
+    [41,"Seel","Uncommon"],[42,"Wartortle","Uncommon"],[43,"Abra","Common"],[44,"Bulbasaur","Common"],
+    [45,"Caterpie","Common"],[46,"Charmander","Common"],[47,"Diglett","Common"],[48,"Doduo","Common"],
+    [49,"Drowzee","Common"],[50,"Gastly","Common"],[51,"Koffing","Common"],[52,"Machop","Common"],
+    [53,"Magnemite","Common"],[54,"Metapod","Common"],[55,"Nidoran ♂","Common"],[56,"Onix","Common"],
+    [57,"Pidgey","Common"],[58,"Pikachu","Common"],[59,"Poliwag","Common"],[60,"Ponyta","Common"],
+    [61,"Rattata","Common"],[62,"Sandshrew","Common"],[63,"Squirtle","Common"],[64,"Starmie","Common"],
+    [65,"Tangela","Common"],[66,"Voltorb","Common"],[67,"Vulpix","Common"],[68,"Weedle","Common"],
+    [69,"Clefairy Doll","Trainer"],[70,"Computer Search","Trainer"],[71,"Devolution Spray","Trainer"],
+    [72,"Impostor Professor Oak","Trainer"],[73,"Item Finder","Trainer"],[74,"Lass","Trainer"],
+    [75,"Pokémon Breeder","Trainer"],[76,"Pokémon Trader","Trainer"],[77,"Scoop Up","Trainer"],
+    [78,"Super Energy Removal","Trainer"],[79,"Defender","Trainer"],[80,"Energy Retrieval","Trainer"],
+    [81,"Full Heal","Trainer"],[82,"Maintenance","Trainer"],[83,"PlusPower","Trainer"],[84,"Pokémon Center","Trainer"],
+    [85,"Pokémon Flute","Trainer"],[86,"Pokédex","Trainer"],[87,"Professor Oak","Trainer"],[88,"Revive","Trainer"],
+    [89,"Super Potion","Trainer"],[90,"Bill","Trainer"],[91,"Energy Removal","Trainer"],[92,"Gust of Wind","Trainer"],
+    [93,"Potion","Trainer"],[94,"Switch","Trainer"],[95,"Double Colorless Energy","Energy"],
+    [96,"Fighting Energy","Energy"],[97,"Fire Energy","Energy"],[98,"Grass Energy","Energy"],
+    [99,"Lightning Energy","Energy"],[100,"Psychic Energy","Energy"],[101,"Water Energy","Energy"]
+  ].map(c => ({ number:c[0], name:c[1], rarity:c[2] }));
+
+  const BUILTIN_SETS = [
+    { id:"base1", name:"Base Set", series:"Base Series", builtin:true, cards:BASE_SET_CARDS }
+  ];
+
+  /* ---------------- State ---------------- */
+  const LS_KEY = "binder_state_v1";
+  let state = loadState();
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(e){}
+    return { records:{}, customSets:[] };
+  }
+  function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+
+  function allSets(){ return BUILTIN_SETS.concat(state.customSets); }
+  function getSet(id){ return allSets().find(s=>s.id===id); }
+  function cardKey(setId, number){ return setId + "-" + number; }
+  function rec(setId, number){
+    const k = cardKey(setId, number);
+    if(!state.records[k]) state.records[k] = { collected:false, favorite:false, value:null, notes:"" };
+    return state.records[k];
+  }
+
+  /* ---------------- Nav ---------------- */
+  const screens = ["sets","favorites","scan","more","detail"];
+  let currentDetailSetId = null;
+  let currentFilter = "all";
+
+  function showScreen(name){
+    screens.forEach(s => {
+      document.getElementById("screen-"+s).classList.toggle("hidden", s!==name);
+    });
+    document.querySelectorAll(".tab").forEach(t=>{
+      t.classList.toggle("active", t.dataset.tab === name);
+    });
+    const titles = {sets:"Binder", favorites:"Favorites", scan:"Scan", more:"More", detail:"Set"};
+    document.getElementById("topTitle").textContent = titles[name] || "Binder";
+    updateTopStat();
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll(".tab").forEach(t=>{
+    t.addEventListener("click", ()=> {
+      const tab = t.dataset.tab;
+      showScreen(tab);
+      if(tab==="sets") renderSets();
+      if(tab==="favorites") renderFavorites();
+      if(tab==="more") renderMore();
+    });
+  });
+
+  function updateTopStat(){
+    const totalCollected = Object.values(state.records).filter(r=>r.collected).length;
+    document.getElementById("topStat").textContent = totalCollected + " card" + (totalCollected===1?"":"s");
+  }
+
+  /* ---------------- Sets home ---------------- */
+  function renderSets(){
+    const shelf = document.getElementById("setShelf");
+    shelf.innerHTML = "";
+    allSets().forEach(set=>{
+      const total = set.cards.length;
+      const collected = set.cards.filter(c=>rec(set.id,c.number).collected).length;
+      const pct = total ? Math.round(collected/total*100) : 0;
+      const el = document.createElement("div");
+      el.className = "set-spine";
+      el.innerHTML = `
+        <div class="row">
+          <div>
+            <div class="series">${escapeHtml(set.series||"")}</div>
+            <h3>${escapeHtml(set.name)}</h3>
+          </div>
+          <div class="count">${collected}/${total}<br>${pct}%</div>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+      `;
+      el.addEventListener("click", ()=> openSetDetail(set.id));
+      shelf.appendChild(el);
+    });
+  }
+  document.getElementById("addSetBtn").addEventListener("click", openAddSetSheet);
+
+  /* ---------------- Set detail ---------------- */
+  function openSetDetail(setId){
+    currentDetailSetId = setId;
+    currentFilter = "all";
+    document.querySelectorAll(".filter-row .chip").forEach(c=>c.classList.toggle("active", c.dataset.filter==="all"));
+    document.getElementById("detailSearch").value = "";
+    const set = getSet(setId);
+    document.getElementById("detailSeries").textContent = (set.series||"").toUpperCase();
+    document.getElementById("detailTitle").textContent = set.name;
+    showScreen("detail");
+    renderDetailGrid();
+  }
+  document.querySelectorAll(".filter-row .chip").forEach(chip=>{
+    chip.addEventListener("click", ()=>{
+      document.querySelectorAll(".filter-row .chip").forEach(c=>c.classList.remove("active"));
+      chip.classList.add("active");
+      currentFilter = chip.dataset.filter;
+      renderDetailGrid();
+    });
+  });
+  document.getElementById("detailSearch").addEventListener("input", renderDetailGrid);
+
+  function renderDetailGrid(){
+    const set = getSet(currentDetailSetId);
+    if(!set) return;
+    const q = document.getElementById("detailSearch").value.trim().toLowerCase();
+    const grid = document.getElementById("detailGrid");
+    grid.innerHTML = "";
+    let shown = 0;
+    set.cards.forEach(c=>{
+      const r = rec(set.id, c.number);
+      if(currentFilter==="collected" && !r.collected) return;
+      if(currentFilter==="missing" && r.collected) return;
+      if(currentFilter==="fav" && !r.favorite) return;
+      if(q && !c.name.toLowerCase().includes(q)) return;
+      shown++;
+      const pocket = document.createElement("div");
+      pocket.className = "pocket" + (r.collected?" collected":"") + (r.favorite?" faved":"") + (isHolo(c.rarity)?" holo":"");
+      pocket.innerHTML = `
+        <div class="rarity-bar" style="background:${RARITY_COLOR[c.rarity]||'#999'}"></div>
+        <div class="num">#${String(c.number).padStart(3,"0")}</div>
+        <div class="name">${escapeHtml(c.name)}</div>
+        <div class="check">✓</div>
+        <div class="fav-dot">★</div>
+      `;
+      pocket.addEventListener("click", ()=> openCardSheet(set.id, c.number));
+      grid.appendChild(pocket);
+    });
+    document.getElementById("detailEmpty").style.display = shown===0 ? "block" : "none";
+  }
+
+  /* ---------------- Card detail sheet ---------------- */
+  let sheetCtx = null; // {setId, number}
+  function openCardSheet(setId, number){
+    const set = getSet(setId);
+    const card = set.cards.find(c=>c.number===number);
+    const r = rec(setId, number);
+    sheetCtx = { setId, number };
+    document.getElementById("sheetVisual").style.background =
+      `linear-gradient(150deg, ${RARITY_COLOR[card.rarity]||'#888'}, ${shade(RARITY_COLOR[card.rarity]||'#888')})`;
+    document.getElementById("sheetVisual").textContent = card.rarity;
+    document.getElementById("sheetName").textContent = card.name;
+    document.getElementById("sheetMeta").textContent = `${set.name} · #${String(card.number).padStart(3,"0")} · ${card.rarity}`;
+    document.getElementById("btnCollected").classList.toggle("on", r.collected);
+    document.getElementById("btnFav").classList.toggle("on", r.favorite);
+    document.getElementById("fieldValue").value = r.value ?? "";
+    document.getElementById("fieldNotes").value = r.notes || "";
+    openSheet("cardSheet");
+  }
+  document.getElementById("btnCollected").addEventListener("click", ()=>{
+    const r = rec(sheetCtx.setId, sheetCtx.number);
+    r.collected = !r.collected;
+    if(!r.collected) r.favorite = false;
+    saveState();
+    document.getElementById("btnCollected").classList.toggle("on", r.collected);
+    document.getElementById("btnFav").classList.toggle("on", r.favorite);
+    renderDetailGrid(); renderSets();
+    toast(r.collected ? "Marked collected" : "Removed from collected");
+  });
+  document.getElementById("btnFav").addEventListener("click", ()=>{
+    const r = rec(sheetCtx.setId, sheetCtx.number);
+    if(!r.collected){ toast("Mark it collected first"); return; }
+    r.favorite = !r.favorite;
+    saveState();
+    document.getElementById("btnFav").classList.toggle("on", r.favorite);
+    renderDetailGrid();
+    toast(r.favorite ? "Added to favorites" : "Removed from favorites");
+  });
+  document.getElementById("fieldValue").addEventListener("change", (e)=>{
+    const r = rec(sheetCtx.setId, sheetCtx.number);
+    r.value = e.target.value ? parseFloat(e.target.value) : null;
+    saveState(); renderMore();
+  });
+  document.getElementById("fieldNotes").addEventListener("change", (e)=>{
+    const r = rec(sheetCtx.setId, sheetCtx.number);
+    r.notes = e.target.value;
+    saveState();
+  });
+
+  /* ---------------- Favorites ---------------- */
+  function renderFavorites(){
+    const list = document.getElementById("favList");
+    list.innerHTML = "";
+    let count = 0;
+    allSets().forEach(set=>{
+      set.cards.forEach(c=>{
+        const r = rec(set.id, c.number);
+        if(!r.favorite) return;
+        count++;
+        const row = document.createElement("div");
+        row.className = "fav-row";
+        row.innerHTML = `
+          <div class="chip-rarity" style="background:linear-gradient(150deg, ${RARITY_COLOR[c.rarity]||'#888'}, ${shade(RARITY_COLOR[c.rarity]||'#888')})"></div>
+          <div class="info">
+            <div class="n">${escapeHtml(c.name)}</div>
+            <div class="s">${escapeHtml(set.name)} · #${String(c.number).padStart(3,"0")}</div>
+          </div>
+          <div class="val">${r.value ? "$"+Number(r.value).toFixed(2) : "—"}</div>
+        `;
+        row.addEventListener("click", ()=> openCardSheet(set.id, c.number));
+        list.appendChild(row);
+      });
+    });
+    document.getElementById("favEmpty").style.display = count===0 ? "block" : "none";
+  }
+
+  /* ---------------- More / stats ---------------- */
+  function renderMore(){
+    const records = Object.values(state.records);
+    const collected = records.filter(r=>r.collected).length;
+    const totalValue = records.reduce((sum,r)=> sum + (r.collected && r.value ? r.value : 0), 0);
+    document.getElementById("statCollected").textContent = collected;
+    document.getElementById("statValue").textContent = "$" + totalValue.toFixed(0);
+    document.getElementById("statSets").textContent = allSets().length;
+  }
+  document.getElementById("menuAddSet").addEventListener("click", openAddSetSheet);
+  document.getElementById("menuExport").addEventListener("click", ()=>{
+    const blob = new Blob([JSON.stringify({state, customSetsFull: state.customSets}, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "binder-backup.json"; a.click();
+    URL.revokeObjectURL(url);
+    toast("Backup downloaded");
+  });
+  document.getElementById("menuImport").addEventListener("click", ()=> document.getElementById("importInput").click());
+  document.getElementById("importInput").addEventListener("change", (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const data = JSON.parse(reader.result);
+        if(data.state){ state = data.state; saveState(); toast("Backup restored"); renderSets(); renderMore(); }
+      }catch(err){ toast("Couldn't read that file"); }
+    };
+    reader.readAsText(file);
+  });
+
+  /* ---------------- Add set sheet ---------------- */
+  function openAddSetSheet(){ openSheet("addSetSheet"); }
+  document.getElementById("createSetBtn").addEventListener("click", ()=>{
+    const name = document.getElementById("newSetName").value.trim();
+    const series = document.getElementById("newSetSeries").value.trim();
+    const count = parseInt(document.getElementById("newSetCount").value) || 0;
+    if(!name || count<1){ toast("Give your set a name and card count"); return; }
+    const id = "custom-" + Date.now();
+    const cards = [];
+    for(let i=1;i<=count;i++){ cards.push({ number:i, name:"Card #"+i, rarity:"Common" }); }
+    state.customSets.push({ id, name, series, builtin:false, cards });
+    saveState();
+    closeSheets();
+    document.getElementById("newSetName").value=""; document.getElementById("newSetSeries").value=""; document.getElementById("newSetCount").value="";
+    toast("Set created — tap cards to rename & fill in");
+    showScreen("sets"); renderSets();
+  });
+
+  /* ---------------- Scan flow ---------------- */
+  let capturedDataUrl = null;
+  document.getElementById("openCameraBtn").addEventListener("click", ()=> document.getElementById("cameraInput").click());
+  document.getElementById("cameraInput").addEventListener("change", (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      capturedDataUrl = reader.result;
+      openScanSheet();
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function openScanSheet(){
+    document.getElementById("capturedWrap").innerHTML = capturedDataUrl ? `<img src="${capturedDataUrl}">` : "";
+    document.getElementById("scanSearch").value = "";
+    renderScanMatches("");
+    openSheet("scanSheet");
+  }
+  document.getElementById("scanSearch").addEventListener("input", (e)=> renderScanMatches(e.target.value));
+  function renderScanMatches(q){
+    q = q.trim().toLowerCase();
+    const box = document.getElementById("scanMatches");
+    box.innerHTML = "";
+    if(!q){ return; }
+    let matches = [];
+    allSets().forEach(set=>{
+      set.cards.forEach(c=>{
+        if(c.name.toLowerCase().includes(q)){
+          matches.push({set, card:c});
+        }
+      });
+    });
+    matches = matches.slice(0,20);
+    if(matches.length===0){
+      box.innerHTML = `<div class="match-item" style="color:rgba(16,19,31,0.45);">No matches — try "Add as a new card" below</div>`;
+      return;
+    }
+    matches.forEach(m=>{
+      const item = document.createElement("div");
+      item.className = "match-item";
+      item.innerHTML = `${escapeHtml(m.card.name)}<small>${escapeHtml(m.set.name)} · #${String(m.card.number).padStart(3,"0")}</small>`;
+      item.addEventListener("click", ()=>{
+        const r = rec(m.set.id, m.card.number);
+        r.collected = true;
+        saveState();
+        closeSheets();
+        toast("Logged & marked collected");
+        openCardSheet(m.set.id, m.card.number);
+      });
+      box.appendChild(item);
+    });
+  }
+  document.getElementById("addNewCardBtn").addEventListener("click", ()=>{
+    const sel = document.getElementById("ncSet");
+    sel.innerHTML = "";
+    allSets().forEach(s=>{
+      const opt = document.createElement("option");
+      opt.value = s.id; opt.textContent = s.name;
+      sel.appendChild(opt);
+    });
+    document.getElementById("ncNumber").value = "";
+    document.getElementById("ncName").value = "";
+    document.getElementById("ncValue").value = "";
+    openSheet("newCardSheet");
+  });
+  document.getElementById("saveNewCardBtn").addEventListener("click", ()=>{
+    const setId = document.getElementById("ncSet").value;
+    const number = document.getElementById("ncNumber").value.trim();
+    const rarity = document.getElementById("ncRarity").value;
+    const name = document.getElementById("ncName").value.trim();
+    const value = document.getElementById("ncValue").value;
+    if(!name || !number){ toast("Add a name and card number"); return; }
+    const set = getSet(setId);
+    let card = set.cards.find(c=>String(c.number)===String(number));
+    if(!card){
+      card = { number: isNaN(number) ? number : parseInt(number), name, rarity };
+      set.cards.push(card);
+    } else {
+      card.name = name; card.rarity = rarity;
+    }
+    const r = rec(setId, card.number);
+    r.collected = true;
+    if(value) r.value = parseFloat(value);
+    saveState();
+    closeSheets();
+    toast("Card added & marked collected");
+    openCardSheet(setId, card.number);
+  });
+
+  /* ---------------- Sheet plumbing ---------------- */
+  function openSheet(id){
+    document.getElementById("overlay").classList.add("show");
+    document.getElementById(id).classList.add("show");
+  }
+  function closeSheets(){
+    document.getElementById("overlay").classList.remove("show");
+    document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("show"));
+  }
+  document.getElementById("overlay").addEventListener("click", ()=>{
+    closeSheets();
+    renderDetailGrid(); renderSets(); renderFavorites(); renderMore();
+  });
+
+  /* ---------------- Helpers ---------------- */
+  function toast(msg){
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast._h);
+    toast._h = setTimeout(()=> t.classList.remove("show"), 1800);
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+  function shade(hex){
+    // darken a hex color a bit for gradients
+    const c = hex.replace('#','');
+    const num = parseInt(c,16);
+    let r = (num>>16) - 40, g = ((num>>8)&0xff) - 40, b = (num&0xff) - 40;
+    r = Math.max(0,r); g = Math.max(0,g); b = Math.max(0,b);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  /* ---------------- Init ---------------- */
+  renderSets();
+  renderMore();
+  showScreen("sets");
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{
+      navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+    });
+  }
+})();
+</script>
+</body>
+</html>

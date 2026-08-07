@@ -1,0 +1,13 @@
+{
+  "name": "Binder — Card Collection Tracker",
+  "short_name": "Binder",
+  "description": "Track Pokémon card sets, mark cards collected, favorite your best pulls, and log scanned cards.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1B2340",
+  "theme_color": "#1B2340",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
